@@ -24,6 +24,7 @@ Esto levantará el servidor en tu entorno local. Luego, abre tu navegador y acce
 [http://127.0.0.1:5000](http://127.0.0.1:5000)
 
 **Características de la versión Web:**
+
 - Carga de archivos por arrastrar y soltar (Drag & Drop).
 - Pegado interactivo de descripción de cargo para matching de palabras clave.
 - Nube visual de palabras clave coincidentes y recomendadas faltantes.
@@ -34,21 +35,25 @@ Esto levantará el servidor en tu entorno local. Luego, abre tu navegador y acce
 ## Uso de la Versión CLI (Consola)
 
 ### Uso básico
+
 ```bash
 python3 ats_checker_chile.py --resume mi_cv.pdf
 ```
 
 ### Con descripción de cargo (matching de palabras clave)
+
 ```bash
 python3 ats_checker_chile.py --resume mi_cv.pdf --job oferta.txt
 ```
 
 ### Exportar reporte a JSON
+
 ```bash
 python3 ats_checker_chile.py --resume mi_cv.pdf --job oferta.txt --json reporte.json
 ```
 
 ## Qué revisa (10 checks)
+
 1. Extraibilidad de texto (Notepad/Highlight Test)
 2. Columnas paralelas / tablas (rompen Buk, Workday, SAP SuccessFactors)
 3. Riesgo de datos de contacto solo en encabezado/pie de página
@@ -61,6 +66,7 @@ python3 ats_checker_chile.py --resume mi_cv.pdf --job oferta.txt --json reporte.
 10. Coincidencia de palabras clave vs. la oferta (opcional)
 
 ## Limitaciones (léelas antes de confiar 100% en el resultado)
+
 - Es una **heurística de código abierto**, no replica el algoritmo interno real
   de Buk, Workday, SAP SuccessFactors, LinkedIn Talent Hub, Teamtailor,
   Greenhouse o Lever — cada ATS propietario pondera distinto.
