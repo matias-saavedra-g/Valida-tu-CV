@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Valida tu CV — Analizador de ATS para Chile</title>
+    <meta name="description" content="Analiza la compatibilidad de tu Currículum Vitae en PDF con los sistemas ATS chilenos (Buk, Workday, SAP SuccessFactors) y optimiza tu postulación.">
+    <!-- Google Fonts: Outfit & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Custom Style -->
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- FontAwesome for Premium Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body>
+    <!-- Background Elements -->
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <div class="app-container">
+        <!-- Header -->
+        <header class="app-header">
+            <div class="logo-area">
+                <span class="logo-symbol">MT</span>
+                <div class="logo-text">
+                    <span class="brand-name">Valida tu CV</span>
+                    <span class="brand-tagline">ATS Compatibility Engine</span>
+                </div>
+            </div>
+            <div class="header-badge">
+                <span class="badge-dot"></span> Optimizado para Chile 2026
+            </div>
+        </header>
+
+        <!-- Main Content Grid -->
+        <main class="app-grid">
+            <!-- Left Panel: Upload and Config -->
+            <section class="panel-left card">
+                <div class="panel-header">
+                    <h2><i class="fa-solid fa-file-invoice"></i> Analizar Documento</h2>
+                    <p>Sube tu CV en formato PDF y, opcionalmente, agrega la descripción de cargo para verificar palabras clave.</p>
+                </div>
+
+                <form id="analyze-form" class="analyze-form">
+                    <!-- Dropzone -->
+                    <div class="form-group">
+                        <label class="form-label">Tu Currículum (PDF)</label>
+                        <div id="dropzone" class="dropzone">
+                            <input type="file" id="resume-input" name="resume" accept=".pdf" required>
+                            <div class="dropzone-prompt">
+                                <i class="fa-solid fa-cloud-arrow-up dropzone-icon"></i>
+                                <span class="dropzone-text">Arrastra tu archivo PDF aquí o <span class="highlight">explora</span></span>
+                                <span class="dropzone-limit">Máximo 16 MB. Solo archivos .pdf</span>
+                            </div>
+                            <div id="file-info" class="file-info hidden">
+                                <i class="fa-solid fa-file-pdf file-icon"></i>
+                                <span id="file-name" class="file-name">cv_nombre_apellido.pdf</span>
+                                <button type="button" id="remove-file-btn" class="remove-btn"><i class="fa-solid fa-xmark"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Job Description Textarea -->
+                    <div class="form-group">
+                        <label for="job-text" class="form-label">Descripción de Cargo (Opcional)</label>
+                        <div class="textarea-wrapper">
+                            <textarea id="job-text" name="job_text" placeholder="Pega los requisitos, tecnologías y responsabilidades de la oferta laboral para evaluar el matching de palabras clave..."></textarea>
+                            <div class="textarea-char-count"><span id="char-count">0</span> caracteres</div>
+                        </div>
+                    </div>
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="submit-btn" class="btn btn-primary">
+                        <span class="btn-text">Iniciar Diagnóstico</span>
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span class="loader hidden"></span>
+                    </button>
+                </form>
+            </section>
+
+            <!-- Right Panel: Results Dashboard -->
+            <section class="panel-right">
+                <!-- Welcome/Empty State -->
+                <div id="empty-state" class="card empty-state">
+                    <div class="empty-state-content">
+                        <div class="empty-icon-wrapper">
+                            <i class="fa-solid fa-shield-halved"></i>
+                        </div>
+                        <h3>Listo para escanear</h3>
+                        <p>Los portales de empleo en Chile como <strong>Buk</strong>, <strong>Laborum</strong> y <strong>Computrabajo</strong> procesan tu currículum automáticamente usando algoritmos de clasificación.</p>
+                        <p>Sube tu archivo a la izquierda para diagnosticar la legibilidad de tu CV.</p>
+                    </div>
+                </div>
+
+                <!-- Loader State -->
+                <div id="loading-state" class="card loading-state hidden">
+                    <div class="spinner-container">
+                        <div class="premium-spinner"></div>
+                        <div class="spinner-pulse"></div>
+                    </div>
+                    <h3>Analizando tu Currículum...</h3>
+                    <p id="loading-text">Extrayendo texto del PDF y buscando metadatos...</p>
+                </div>
+
+                <!-- Results State -->
+                <div id="results-state" class="results-state hidden">
+                    <!-- Score & Overview Card -->
+                    <div class="card score-card">
+                        <div class="score-grid">
+                            <!-- Circular Progress -->
+                            <div class="score-circle-container">
+                                <svg class="score-circle-svg" viewBox="0 0 120 120">
+                                    <circle class="circle-bg" cx="60" cy="60" r="54"></circle>
+                                    <circle id="score-circle-progress" class="circle-progress" cx="60" cy="60" r="54" style="stroke-dashoffset: 339.29;"></circle>
+                                </svg>
+                                <div class="score-value-container">
+                                    <span id="score-percentage" class="score-number">0%</span>
+                                    <span class="score-label">Compatibilidad</span>
+                                </div>
+                            </div>
+
+                            <!-- Verdict details -->
+                            <div class="verdict-details">
+                                <div class="verdict-header">
+                                    <span class="verdict-title">DIAGNÓSTICO GENERAL</span>
+                                    <h3 id="verdict-text">Compatibilidad Parcial</h3>
+                                </div>
+                                <p id="verdict-desc" class="verdict-desc">El currículum tiene una compatibilidad media. Se identificaron advertencias que podrían afectar la lectura por sistemas ATS chilenos.</p>
+                                
+                                <div class="checks-summary">
+                                    <div class="summary-pill pass">
+                                        <i class="fa-solid fa-circle-check"></i> <span id="summary-pass-count">0</span> Aprobados
+                                    </div>
+                                    <div class="summary-pill warn">
+                                        <i class="fa-solid fa-circle-exclamation"></i> <span id="summary-warn-count">0</span> Advertencias
+                                    </div>
+                                    <div class="summary-pill fail">
+                                        <i class="fa-solid fa-circle-xmark"></i> <span id="summary-fail-count">0</span> Críticos
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Filter Control Tabs -->
+                    <div class="filter-tabs">
+                        <button class="filter-tab active" data-filter="all">Todos (<span id="count-all">0</span>)</button>
+                        <button class="filter-tab" data-filter="FAIL"><i class="fa-solid fa-circle-xmark"></i> Críticos (<span id="count-fail">0</span>)</button>
+                        <button class="filter-tab" data-filter="WARN"><i class="fa-solid fa-circle-exclamation"></i> Advertencias (<span id="count-warn">0</span>)</button>
+                        <button class="filter-tab" data-filter="PASS"><i class="fa-solid fa-circle-check"></i> Aprobados (<span id="count-pass">0</span>)</button>
+                    </div>
+
+                    <!-- Checks List -->
+                    <div id="checks-list" class="checks-list">
+                        <!-- Cards injected dynamically via JS -->
+                    </div>
+
+                    <!-- Keyword Match Details Card -->
+                    <div id="keyword-card" class="card keyword-card hidden">
+                        <div class="card-header-with-icon">
+                            <i class="fa-solid fa-magnifying-glass-chart"></i>
+                            <div>
+                                <h3>Análisis de Palabras Clave</h3>
+                                <p>Términos más repetidos en la oferta que coinciden o faltan en tu CV.</p>
+                            </div>
+                        </div>
+                        
+                        <div class="keyword-results">
+                            <div class="kw-section">
+                                <span class="kw-title"><i class="fa-solid fa-square-check text-success"></i> Coincidentes</span>
+                                <div id="kw-matched-container" class="kw-tags">
+                                    <!-- Dynamic tags -->
+                                </div>
+                            </div>
+                            <div class="kw-section">
+                                <span class="kw-title"><i class="fa-solid fa-square-minus text-warning"></i> Faltantes recomendadas</span>
+                                <div id="kw-missing-container" class="kw-tags">
+                                    <!-- Dynamic tags -->
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="app-footer">
+            <p>&copy; 2026 MT Servicios de Tecnología e Ingeniería. Desarrollado con rigurosidad y precisión técnica.</p>
+            <p class="disclaimer">Aviso: Este diagnóstico utiliza heurísticas avanzadas basadas en guías del mercado chileno, pero no garantiza el comportamiento idéntico del software propietario de los reclutadores.</p>
+        </footer>
+    </div>
+
+    <!-- Custom Script -->
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
