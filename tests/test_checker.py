@@ -29,6 +29,7 @@ def pdfs(tmp_path_factory):
         "hidden": samples.hidden_text_cv(d / "Camila_Rojas_CV.pdf"),
         "image": samples.image_only_cv(d / "Escaneo_CV.pdf"),
         "messy": samples.messy_cv(d / "Juan_Perez_CV.pdf"),
+        "right_dates": samples.right_dates_cv(d / "Valentina_Munoz_Analista_CV.pdf"),
     }
 
 
@@ -55,6 +56,15 @@ def test_two_column_layout_detected(pdfs):
     rep = cv.run_checks(pdfs["two_col"])
     assert "CV201" in codes(rep, cv.WARNING)
     assert "CV114" in codes(rep, cv.WARNING)  # 'cv final (2).pdf'
+
+
+def test_right_aligned_dates_are_not_columns(pdfs):
+    rep = cv.run_checks(pdfs["right_dates"])
+    assert "CV201" not in codes(rep, cv.WARNING, cv.ERROR)
+    sections = rep.doc.sections_found
+    assert sections == ["experiencia", "habilidades", "educacion"], sections
+    assert "CV310" not in codes(rep, cv.WARNING)  # orden cronológico inverso
+    assert rep.stats()["experience_years"] and rep.stats()["experience_years"] > 10
 
 
 def test_hidden_white_text_is_error(pdfs):
@@ -132,3 +142,17 @@ def test_flask_api(pdfs):
     res = client.post("/api/analyze", data={"resume": (open(__file__, "rb"), "x.txt")},
                       content_type="multipart/form-data")
     assert res.status_code == 400
+
+
+def test_skill_is_in_sync_with_engine():
+    """skills/valida-tu-cv debe llevar la misma versión del motor (python tools/sync_skill.py)."""
+    import subprocess
+    res = subprocess.run([sys.executable, str(ROOT / "tools" / "sync_skill.py"), "--check"],
+                         capture_output=True, text=True)
+    assert res.returncode == 0, res.stdout
+
+
+def test_raw_output_matches_cli(pdfs, capsys):
+    rep = cv.run_checks(pdfs["messy"])
+    raw = rep.to_dict()["raw_output"]
+    assert raw.startswith("error[") and "resumen:" in raw and "\033[" not in raw

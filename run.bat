@@ -84,6 +84,10 @@ if exist ".venv\Scripts\python.exe" (
     echo   [OK] Usando .venv existente
     goto :deps
 )
+if "%CHECK_ONLY%"=="1" (
+    echo   [!] No existe .venv; se revisa el Python del sistema.
+    goto :deps
+)
 call :ask "¿Crear un entorno virtual en .venv? (recomendado)"
 if errorlevel 1 (
     echo   [!] Se usara el Python del sistema.
@@ -172,7 +176,7 @@ exit /b 0
 REM :dep modulo paquete req^|opt
 :dep
 set "VER="
-for /f "delims=" %%v in ('%PY% -c "import importlib.metadata as m; import %~1; print(m.version('%~2'))" 2^>nul') do set "VER=%%v"
+for /f "usebackq delims=" %%v in (`%PY% -c "import importlib.metadata as m; import %~1; print(m.version('%~2'))" 2^>nul`) do set "VER=%%v"
 if defined VER (
     echo   [OK] %~2 !VER!
     exit /b 0

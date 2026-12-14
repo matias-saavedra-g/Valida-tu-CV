@@ -162,9 +162,24 @@ Con `--explain CODIGO` o en la sección **Reglas** de la interfaz web verás el 
 - Diagnósticos filtrables por severidad, con el fragmento exacto del texto extraído, la ayuda y la explicación de la regla.
 - Palabras clave presentes y faltantes respecto de la oferta.
 - **Así ve tu CV un ATS**: el texto plano extraído del PDF, en orden (la prueba de "copiar y pegar en el Bloc de notas").
+- **Salida del motor**: el reporte de texto exacto de `ats_checker_chile.py` (el mismo de la consola, sin colores), con botones para copiarlo de un clic o descargarlo como `.txt`, listo para pegarlo en un correo, un chat o un asistente de IA.
 - Descarga del reporte en JSON y catálogo completo de reglas.
 
-API local: `POST /api/analyze` (multipart: `resume`, `job_text`), `GET /api/rules`, `GET /api/health`.
+API local: `POST /api/analyze` (multipart: `resume`, `job_text`), `GET /api/rules`, `GET /api/health`. La respuesta de `/api/analyze` incluye `raw_output` (salida de texto del motor) y `plain_text` (texto extraído del PDF).
+
+## Skill para Claude
+
+`skills/valida-tu-cv/` es un skill (formato Agent Skills de Claude) que incluye el motor completo. Con él instalado, Claude puede auditar un CV en PDF como un compilador, contrastar los hallazgos con el texto extraído, presentar la salida del motor lista para copiar y proponer correcciones priorizadas sin inventar cifras.
+
+```text
+skills/valida-tu-cv/
+├── SKILL.md                    # instrucciones y flujo de trabajo
+├── scripts/ats_checker_chile.py  # copia del motor
+├── scripts/requirements.txt
+└── references/rules.md         # catálogo de reglas con explicación y fuentes
+```
+
+Para instalarlo en Claude Code, copia la carpeta a `~/.claude/skills/valida-tu-cv/` (o a `.claude/skills/` de un proyecto); en Claude.ai, súbelo como skill desde la configuración. Cada vez que cambies el motor, sincroniza la copia con `python tools/sync_skill.py`; la prueba `test_skill_is_in_sync_with_engine` falla si quedan desfasados.
 
 ## Pruebas
 
@@ -173,7 +188,7 @@ pip install -r requirements-dev.txt
 pytest tests/
 ```
 
-Las pruebas generan CVs sintéticos con reportlab (una columna, dos columnas, texto blanco oculto, PDF escaneado y un CV con errores típicos) y verifican las reglas, la salida JSON/SARIF, los códigos de salida y la API.
+Las pruebas generan CVs sintéticos con reportlab (una columna, fechas alineadas a la derecha, dos columnas, texto blanco oculto, PDF escaneado y un CV con errores típicos) y verifican las reglas, la salida JSON/SARIF, la salida de texto, los códigos de salida, la API y que el skill esté sincronizado con el motor.
 
 ## Fuentes de la investigación
 

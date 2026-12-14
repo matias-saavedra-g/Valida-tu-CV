@@ -137,6 +137,7 @@
                                     <span class="pill pill-pass"><svg class="icon" aria-hidden="true"><use href="#i-pass"/></svg><b id="count-pass">0</b> <span id="label-pass">aprobadas</span></span>
                                 </div>
                                 <div class="actions">
+                                    <button type="button" id="copy-raw-top" class="btn btn-primary btn-sm" data-copy-target="raw-output"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copiar salida del motor</span></button>
                                     <button type="button" id="download-json" class="btn btn-outline btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Descargar reporte JSON</button>
                                     <a href="#analizar" class="btn btn-ghost btn-sm">Analizar otro CV</a>
                                 </div>
@@ -183,6 +184,21 @@
                         </div>
                     </div>
 
+                    <!-- Salida cruda del motor -->
+                    <div class="card terminal-card" id="raw-card">
+                        <div class="terminal-head">
+                            <div>
+                                <h3 class="card-title light">Salida del motor</h3>
+                                <p class="hint light">El reporte exacto de <code class="code-light">ats_checker_chile.py</code>, listo para copiar y pegar en un correo, un chat o un asistente de IA.</p>
+                            </div>
+                            <div class="terminal-actions">
+                                <button type="button" class="btn btn-outline-light btn-sm" data-copy-target="raw-output"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copiar</span></button>
+                                <button type="button" id="download-raw" class="btn btn-outline-light btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg><span>.txt</span></button>
+                            </div>
+                        </div>
+                        <pre id="raw-output" class="terminal" tabindex="0" aria-label="Salida de texto del motor"></pre>
+                    </div>
+
                     <!-- Texto plano + estadísticas -->
                     <div class="text-grid">
                         <div class="card terminal-card">
@@ -191,7 +207,7 @@
                                     <h3 class="card-title light">Así ve tu CV un ATS</h3>
                                     <p class="hint light">Prueba de texto plano: el texto tal como se extrae del PDF, en orden.</p>
                                 </div>
-                                <button type="button" id="copy-text" class="btn btn-outline-light btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>Copiar</button>
+                                <button type="button" class="btn btn-outline-light btn-sm" data-copy-target="plain-text"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copiar</span></button>
                             </div>
                             <pre id="plain-text" class="terminal" tabindex="0"></pre>
                         </div>

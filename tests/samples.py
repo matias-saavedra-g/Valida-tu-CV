@@ -124,6 +124,46 @@ def messy_cv(path: Path) -> Path:
     return path
 
 
+def right_dates_cv(path: Path) -> Path:
+    """Una columna con fechas alineadas a la derecha y habilidades una por línea."""
+    c = canvas.Canvas(str(path), pagesize=LETTER)
+    y = H - MARGIN
+    c.setFont("Helvetica-Bold", 20)
+    c.drawString(MARGIN, y, "Valentina Muñoz Araya")
+    y -= 22
+    c.setFont("Helvetica", 10)
+    c.drawString(MARGIN, y, "valentina.munoz@gmail.com | +56 9 5555 1212 | Providencia, Santiago")
+    y -= 26
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(MARGIN, y, "EXPERIENCIA LABORAL")
+    y -= 18
+    for i in range(6):
+        c.setFont("Helvetica-Bold", 10.5)
+        c.drawString(MARGIN, y, f"Analista de Datos {i + 1} — Empresa Ejemplo {i + 1}")
+        c.setFont("Helvetica", 10.5)
+        c.drawRightString(W - MARGIN, y, f"Mar {2025 - 2 * i} – Feb {2027 - 2 * i}" if i else "Mar 2025 – Presente")
+        y -= 15
+        for j in range(2):
+            c.drawString(MARGIN + 10, y, f"- Automaticé {j + 3} reportes con Python y SQL para el área comercial, ahorrando {j + 4} horas semanales.")
+            y -= 14
+        y -= 4
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(MARGIN, y, "HABILIDADES")
+    y -= 16
+    c.setFont("Helvetica", 10.5)
+    for skill in ("Liderazgo", "Software", "Python", "SQL"):
+        c.drawString(MARGIN, y, skill)
+        y -= 14
+    c.setFont("Helvetica-Bold", 12)
+    c.drawString(MARGIN, y, "EDUCACIÓN")
+    y -= 16
+    c.setFont("Helvetica", 10.5)
+    c.drawString(MARGIN, y, "Ingeniería Comercial — Universidad de Santiago")
+    c.drawRightString(W - MARGIN, y, "Mar 2014 – Dic 2018")
+    c.save()
+    return path
+
+
 JOB_TEXT = """Ingeniero de Procesos
 Buscamos Ingeniero de Procesos con 3 años de experiencia en manufactura.
 Requisitos: control estadístico de procesos (SPC), Lean Manufacturing, Six Sigma,

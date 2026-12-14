@@ -240,6 +240,10 @@ SECTION_VOCAB: Dict[str, List[str]] = {
                  "informacion personal"],
 }
 HEADING_LOOKUP = {k: canon for canon, keys in SECTION_VOCAB.items() for k in keys}
+CORE_HEADINGS = {"experiencia", "educacion", "habilidades", "competencias", "experience",
+                 "education", "skills", "idiomas", "languages", "proyectos", "projects",
+                 "certificaciones", "certifications", "formacion", "estudios", "perfil",
+                 "resumen", "summary", "profile", "referencias", "references"}
 
 CREATIVE_HEADINGS = {
     "mi trayectoria": "experiencia", "mi historia": "experiencia",
@@ -612,9 +616,14 @@ def _classify_heading(line: Line, body_size: float, first_page_top: bool) -> Opt
     n = re.sub(r"\s+", " ", n)
     if not n or len(n) > 48 or len(n.split()) > 6:
         return None
+    styled = (line.bold or raw.isupper() or raw.endswith(":") or line.size >= body_size + 1)
     if n in HEADING_LOOKUP:
-        return HEADING_LOOKUP[n]
-    if n in CREATIVE_HEADINGS:
+        # Palabras sueltas ambiguas ("Software", "Liderazgo") pueden ser un
+        # ítem de una lista: solo cuentan como título si tienen estilo de título.
+        if " " in n or n in CORE_HEADINGS or styled:
+            return HEADING_LOOKUP[n]
+        return None
+    if n in CREATIVE_HEADINGS and styled:
         return "creativa:" + CREATIVE_HEADINGS[n]
     for key, canon in HEADING_LOOKUP.items():
         if n.startswith(key + " ") and len(n.split()) <= 5 and (line.bold or raw.isupper()):
@@ -1618,8 +1627,8 @@ def check_page_size(doc: Doc, r: Emitter):
                 return name
         return f"{w}×{h} pt"
     kinds = [kind(p) for p in doc.pages]
-    landscape = [p.number for p in doc.pages
-                 if (p.width > p.height) != (p.rotation in (90, 270))]
+    # pdfplumber ya intercambia ancho y alto según /Rotate
+    landscape = [p.number for p in doc.pages if p.width > p.height]
     ok = True
     if landscape:
         r.warn(f"página(s) en orientación horizontal: {landscape}")
@@ -1791,6 +1800,7 @@ EMAIL_RE = re.compile(r"[\w.+\-]+@[\w\-]+(?:\.[\w\-]+)+")
 PHONE_CL_RE = re.compile(r"(?:\+?\s?56[\s\-.]?)?\(?0?9\)?[\s\-.]?\d{4}[\s\-.]?\d{4}\b")
 PHONE_CL_FIXED_RE = re.compile(r"\+?\s?56[\s\-.]?\(?\d{1,2}\)?[\s\-.]?\d{3,4}[\s\-.]?\d{4}\b")
 PHONE_INTL_RE = re.compile(r"\+\d{1,3}[\s\-.]?\(?\d{1,4}\)?(?:[\s\-.]?\d{2,4}){2,4}")
+PHONE_GENERIC_RE = re.compile(r"(?<!\d)\(?\d{3}\)?[\s\-.]\d{3}[\s\-.]\d{4}(?!\d)")
 LINKEDIN_RE = re.compile(r"linkedin\.com/in/[\w\-%]+", re.IGNORECASE)
 GITHUB_RE = re.compile(r"(github\.com|gitlab\.com|behance\.net|dribbble\.com)/[\w\-]+", re.IGNORECASE)
 URL_RE = re.compile(r"\b(?:https?://|www\.)[\w\-.]+\.[a-z]{2,}(?:/[\w\-./%?=&#]*)?", re.IGNORECASE)
@@ -1798,7 +1808,8 @@ RUT_RE = re.compile(r"\b\d{1,2}\.?\d{3}\.?\d{3}\s?-\s?[\dkK]\b")
 
 
 def _find_phone(text: str):
-    return PHONE_CL_RE.search(text) or PHONE_CL_FIXED_RE.search(text) or PHONE_INTL_RE.search(text)
+    return (PHONE_CL_RE.search(text) or PHONE_CL_FIXED_RE.search(text) or PHONE_INTL_RE.search(text)
+            or PHONE_GENERIC_RE.search(text))
 
 
 @rule("CV301", "contacto-esencial", "contenido", "Correo y teléfono", 5,
@@ -2900,9 +2911,25 @@ class Report:
         ds = [d for d in self.diagnostics if include_pass or d.severity != PASS]
         return sorted(ds, key=lambda d: (SEVERITY_ORDER[d.severity], -RULES[d.code].weight, d.code))
 
-    def to_dict(self) -> dict:
+    def summary(self) -> dict:
         verdict_key, verdict_text = self.verdict()
         cats = self.category_scores()
+        return {
+            "score": round(self.score_value()),
+            "verdict": verdict_key, "verdict_text": verdict_text,
+            "errors": self.count(ERROR), "warnings": self.count(WARNING),
+            "notes": self.count(NOTE), "passed": self.count(PASS), "skipped": self.count(SKIP),
+            "rules_evaluated": len(self.scored_codes()),
+            "categories": [{"id": k, "label": v, "score": None if cats[k] is None else round(cats[k])}
+                           for k, v in CATEGORIES.items()],
+            "platforms": self.platform_scores(),
+        }
+
+    def raw_output(self, verbose: bool = False) -> str:
+        """Salida de texto del motor, idéntica a la de la consola (sin colores)."""
+        return render_text(self, Style(False), verbose=verbose)
+
+    def to_dict(self) -> dict:
         diags = [d.to_dict() for d in self.sorted_diagnostics()]
         legacy = []
         worst: Dict[str, Diagnostic] = {}
@@ -2916,20 +2943,12 @@ class Report:
         return {
             "tool": {"name": TOOL_NAME, "version": __version__, "author": AUTHOR, "url": AUTHOR_URL},
             "file": {"name": self.doc.filename, "size_bytes": self.doc.size_bytes},
-            "summary": {
-                "score": round(self.score_value()),
-                "verdict": verdict_key, "verdict_text": verdict_text,
-                "errors": self.count(ERROR), "warnings": self.count(WARNING),
-                "notes": self.count(NOTE), "passed": self.count(PASS), "skipped": self.count(SKIP),
-                "rules_evaluated": len(self.scored_codes()),
-                "categories": [{"id": k, "label": v, "score": None if cats[k] is None else round(cats[k])}
-                               for k, v in CATEGORIES.items()],
-                "platforms": self.platform_scores(),
-            },
+            "summary": self.summary(),
             "diagnostics": diags,
             "keywords": self.keywords,
             "stats": self.stats(),
             "plain_text": self.doc.full_text[:6000],
+            "raw_output": self.raw_output(),
             # Compatibilidad con la versión 1.x
             "checks": legacy,
             "score": [round(earned, 1), len(self.scored_codes())],
@@ -3056,7 +3075,7 @@ def render_text(report: Report, st: Style, verbose: bool = False) -> str:
             out.append(f"{pad} {st.blue('=')} {st.bold('ayuda')}: {hlp}")
         out.append("")
 
-    s = report.to_dict()["summary"]
+    s = report.summary()
     color = st.green if s["score"] >= 85 and not s["errors"] else st.yellow if s["score"] >= 65 else st.red
     out.append(st.bold("resumen") + f": {plural(s['errors'], 'error', 'errores')}, "
                f"{plural(s['warnings'], 'advertencia', 'advertencias')}, {plural(s['notes'], 'nota', 'notas')}; "

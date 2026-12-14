@@ -148,6 +148,7 @@ code { font-family: var(--font-mono); font-size: .9em; background: rgba(42, 82, 
     padding: 1.5rem; box-shadow: var(--shadow-sm);
 }
 .card + .card, .summary-grid + .card, .card + .text-grid { margin-top: 1.5rem; }
+.summary-grid > .card, .text-grid > .card { margin-top: 0; }
 .card-title { font-size: 1.05rem; font-weight: 700; color: var(--gray-900); display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .card-title.spaced { margin-top: 1.5rem; }
 .card-title.light, .hint.light { color: var(--mt-white); }
@@ -286,6 +287,9 @@ textarea:focus { outline: none; border-color: var(--mt-blue); box-shadow: 0 0 0 
 @media (max-width: 960px) { .text-grid { grid-template-columns: 1fr; } }
 .terminal-card { background: var(--mt-black); border-color: rgba(42, 82, 152, .4); }
 .terminal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.terminal-actions { display: flex; gap: .5rem; flex-shrink: 0; }
+.code-light { background: rgba(236, 237, 234, .12); color: var(--mt-white); }
+#raw-card { margin-top: 1.5rem; }
 .terminal { margin: 1rem 0 0; max-height: 26rem; overflow: auto; font-family: var(--font-mono); font-size: .78rem; line-height: 1.55; color: #cfd8ea; white-space: pre-wrap; word-break: break-word; background: rgba(0, 0, 0, .25); border-radius: var(--radius-lg); padding: 1rem; }
 .stats { display: grid; grid-template-columns: auto 1fr; gap: .5rem 1rem; margin: 1rem 0 0; font-size: .875rem; }
 .stats dt { color: var(--gray-500); }

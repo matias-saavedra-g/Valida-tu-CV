@@ -181,6 +181,7 @@
         renderDiagnostics();
         renderKeywords(data.keywords);
         $('#plain-text').textContent = data.plain_text?.trim() || '(no se extrajo texto: así de vacío lo ve un ATS)';
+        $('#raw-output').textContent = data.raw_output || '';
         renderStats(data.stats, data.file);
     }
 
@@ -342,15 +343,44 @@
         setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
 
-    $('#copy-text').addEventListener('click', async (e) => {
-        const btn = e.currentTarget;
-        try {
-            await navigator.clipboard.writeText($('#plain-text').textContent);
-            btn.lastChild.textContent = '¡Copiado!';
-        } catch {
-            btn.lastChild.textContent = 'No se pudo copiar';
+    async function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+            return;
         }
-        setTimeout(() => { btn.lastChild.textContent = 'Copiar'; }, 1600);
+        // Respaldo para contextos sin Clipboard API (p. ej. acceso por IP en la red local)
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        if (!ok) throw new Error('copy failed');
+    }
+
+    document.querySelectorAll('[data-copy-target]').forEach((btn) => btn.addEventListener('click', async () => {
+        const label = btn.querySelector('span');
+        const original = label.textContent;
+        try {
+            await copyText(document.getElementById(btn.dataset.copyTarget).textContent);
+            label.textContent = '¡Copiado!';
+        } catch {
+            label.textContent = 'No se pudo copiar';
+        }
+        setTimeout(() => { label.textContent = original; }, 1600);
+    }));
+
+    $('#download-raw').addEventListener('click', () => {
+        if (!report) return;
+        const blob = new Blob([report.raw_output || ''], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${(report.file?.name || 'cv').replace(/\.pdf$/i, '')}_valida_tu_cv.txt`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
 
     // ------------------------------------------------------------------
