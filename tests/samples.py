@@ -170,3 +170,59 @@ Requisitos: control estadístico de procesos (SPC), Lean Manufacturing, Six Sigm
 Python, SQL, Power BI, SAP PP, mejora continua, OEE, gestión de proyectos.
 Inglés avanzado. Deseable: Minitab, AutoCAD.
 """
+
+
+def latex_like_cv(path: Path) -> Path:
+    """CV estilo plantilla Harvard en LaTeX: viñetas dibujadas como cuadrados, ciudad
+    alineada a la derecha, una viñeta cortada por un '%' sin escapar y una línea con
+    las palabras pegadas (sin espacios, como la extrae un parser de una línea comprimida)."""
+    c = canvas.Canvas(str(path), pagesize=LETTER)
+    c.setTitle("Tomás Vidal Rojas — CV")
+    c.setAuthor("Tomás Vidal Rojas")
+    c.setCreator("LaTeX with hyperref")
+    c.setProducer("pdfTeX-1.40.25")
+    y = H - MARGIN
+
+    def center(text, font="Helvetica-Bold", size=11):
+        nonlocal y
+        c.setFont(font, size)
+        c.drawCentredString(W / 2, y, text)
+        y -= size * 1.8
+
+    def left_right(left, right, bold=True):
+        nonlocal y
+        c.setFont("Helvetica-Bold" if bold else "Helvetica", 10.5)
+        c.drawString(MARGIN, y, left)
+        c.setFont("Helvetica", 10.5)
+        c.drawRightString(W - MARGIN, y, right)
+        y -= 14
+
+    def item(*lines):
+        nonlocal y
+        c.rect(MARGIN + 12, y + 2, 3.3, 3.3, stroke=0, fill=1)  # viñeta dibujada (babel-spanish)
+        c.setFont("Helvetica", 10.5)
+        for text in lines:
+            c.drawString(MARGIN + 22, y, text)
+            y -= 13
+
+    center("Tomás Vidal Rojas", size=12)
+    c.setFont("Helvetica", 10.5)
+    c.drawCentredString(W / 2, y, "Santiago, RM • tomas.vidal@gmail.com • +56 9 1111 2222")
+    y -= 24
+    center("Educación")
+    left_right("Liceo Industrial de Rancagua", "Rancagua, Chile")
+    left_right("Ingeniería Civil Mecánica", "Marzo 2018 – Diciembre 2023", bold=False)
+    center("Experiencia")
+    left_right("Metalúrgica Andes", "Santiago, RM")
+    left_right("Ingeniero de Mantenimiento", "Enero 2024 – Presente", bold=False)
+    item("Reduje las detenciones no programadas de la línea de laminado en un 18% con un plan",
+         "de mantenimiento preventivo para 30 equipos críticos.")
+    item("Superviso el plan de lubricación de las prensas, bajando el gasto de aceite del 12")
+    item("Coordinéelmantenimientopreventivodelasbombasdeaguadeenfriamientodelaplanta")
+    item("Implementé un tablero de indicadores de confiabilidad en Python para el área de mante-",
+         "nimiento y sus 12 técnicos.")
+    center("Habilidades e Intereses")
+    c.setFont("Helvetica", 10.5)
+    c.drawString(MARGIN, y, "Técnicas: SolidWorks, ANSYS, MATLAB, Python, AutoCAD, SAP PM.")
+    c.save()
+    return path

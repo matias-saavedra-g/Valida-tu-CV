@@ -77,7 +77,7 @@ except ImportError:  # pragma: no cover
     SpellChecker = None
 
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 TOOL_NAME = "Valida tu CV"
 AUTHOR = "Matías Ignacio Saavedra Guerra"
 AUTHOR_URL = "https://industriasmt.cl"
@@ -520,6 +520,7 @@ class Bullet:
     text: str
     first: Line
     glyph: str
+    drawn: bool = False   # viñeta dibujada como figura (no es un carácter del texto)
 
 
 @dataclass
@@ -606,8 +607,15 @@ def _font_family(fontname: str) -> str:
     return name or fontname
 
 
+# Fuentes negritas de TeX: Computer Modern (CMBX10, CMB10, CMSSBX10), EC (ECBX1095),
+# cm-super (SFBX1095, SFSX1095) y TS1 (TCBX1095). No llevan "Bold" en el nombre.
+TEX_BOLD_RE = re.compile(r"^(?:CM|EC|SF|TC)(?:SS)?(?:BX|SX|DC|B\d)", re.IGNORECASE)
+
+
 def _is_bold(fontname: str) -> bool:
-    return bool(re.search(r"bold|black|heavy|semibold|demi", fontname, re.IGNORECASE))
+    if re.search(r"bold|black|heavy|semibold|demi", fontname, re.IGNORECASE):
+        return True
+    return bool(TEX_BOLD_RE.match(fontname.split("+", 1)[-1]))
 
 
 def _classify_heading(line: Line, body_size: float, first_page_top: bool) -> Optional[str]:
@@ -719,7 +727,8 @@ def load_document(path: Path, job_text: str = "", display_name: Optional[str] = 
                         "width": r["width"], "height": r["height"],
                         "fill": r.get("fill"), "color": r.get("non_stroking_color")}
                        for r in page.rects],
-                curves=[1 for _ in page.curves],
+                curves=[{"x0": cv["x0"], "x1": cv["x1"], "top": cv["top"], "bottom": cv["bottom"],
+                         "fill": cv.get("fill")} for cv in page.curves],
                 table_count=table_count,
             )
             try:
@@ -826,6 +835,12 @@ def _inspect_pypdf(reader, doc: Doc) -> None:
 STANDARD_14 = ("Times", "Helvetica", "Courier", "Symbol", "ZapfDingbats")
 
 
+def _made_with_tex(doc: "Doc") -> bool:
+    """True si el PDF salió de pdfTeX, XeTeX, LuaTeX u Overleaf."""
+    producer = " ".join(str(doc.meta.get(k, "")) for k in ("Producer", "Creator", "PTEX.Fullbanner"))
+    return bool(re.search(r"tex|overleaf", producer, re.IGNORECASE))
+
+
 def _is_standard14(name: str) -> bool:
     n = name.split("+", 1)[-1]
     return any(n.startswith(s) for s in STANDARD_14)
@@ -858,23 +873,54 @@ def _bullet_glyph(text: str) -> Optional[str]:
     return None
 
 
+def _drawn_bullet(line: Line, page: Optional[PageInfo]) -> Optional[str]:
+    """Viñeta dibujada como figura a la izquierda de la línea (p. ej. el cuadrado
+    negro que babel-spanish usa en LaTeX, o un círculo de TikZ). Devuelve '▪' o '•'."""
+    if page is None or line.section == "encabezado":
+        return None
+    mid = (line.top + line.bottom) / 2
+    for kind, shapes in (("▪", page.rects), ("•", page.curves)):
+        for sh in shapes:
+            w, h = sh["x1"] - sh["x0"], sh["bottom"] - sh["top"]
+            if not (1.2 <= w <= 8 and 1.2 <= h <= 8 and 0.6 <= w / h <= 1.6):
+                continue
+            if sh.get("fill") is False:
+                continue
+            gap = line.x0 - sh["x1"]
+            if 0.5 <= gap <= 20 and sh["top"] - 2 <= mid <= sh["bottom"] + 2 + line.size * 0.3:
+                return kind
+    return None
+
+
 def _build_bullets(doc: Doc) -> List[Bullet]:
     bullets: List[Bullet] = []
     cur: Optional[Bullet] = None
     prev: Optional[Line] = None
+    pages = {p.number: p for p in doc.pages}
     for line in doc.lines:
         if line.heading:
             cur, prev = None, line
             continue
         g = _bullet_glyph(line.text)
+        drawn = None if g else _drawn_bullet(line, pages.get(line.page))
         if g:
             body = CID_BULLET_RE.sub("", line.text) if g == "\ufffd" else line.text[1:]
             cur = Bullet(text=body.strip(), first=line, glyph=g)
             bullets.append(cur)
+        elif drawn:
+            cur = Bullet(text=line.text.strip(), first=line, glyph=drawn, drawn=True)
+            bullets.append(cur)
         elif (cur is not None and prev is not None and line.page == prev.page
-              and line.x0 > cur.first.x0 + 1.5
+              # con viñeta de texto, la continuación queda más a la derecha que el símbolo;
+              # con viñeta dibujada, alineada con el texto de la primera línea
+              and ((not cur.drawn and line.x0 > cur.first.x0 + 1.5)
+                   or (cur.drawn and abs(line.x0 - cur.first.x0) <= 1.5))
               and 0 <= line.top - prev.bottom < max(prev.size, 8) * 1.1):
-            cur.text += " " + line.text.strip()
+            nxt = line.text.strip()
+            if re.search(r"[a-záéíóúñ]-$", cur.text) and nxt[:1].islower():
+                cur.text = cur.text[:-1] + nxt   # palabra dividida con guion al final de la línea
+            else:
+                cur.text += " " + nxt
         else:
             cur = None
         prev = line
@@ -1419,25 +1465,46 @@ El espaciado de letras decorativo ('E X P E R I E N C I A') se extrae como
 letras sueltas: el ATS no reconoce el título de la sección. El problema
 inverso, palabras pegadas ('IngenieroMecánicoSantiago'), ocurre cuando el PDF
 posiciona cada palabra sin espacios reales e impide encontrar palabras clave.
+En LaTeX pasa con texto justificado: pdfTeX no escribe espacios, solo deja un
+hueco, y si una línea queda muy comprimida el hueco es tan chico que el parser
+une todas sus palabras ('Coordinéelmantenimientodelaplanta...').
 """, "Quita el espaciado de caracteres en los títulos y vuelve a exportar con otra herramienta si las palabras salen pegadas.",
-      ("openresume", "reddit"))
+      ("openresume", "reddit", "pdftex"))
 def check_spacing(doc: Doc, r: Emitter):
     spaced = [l for l in doc.lines if re.search(r"(?:\b\w ){4,}\w\b", l.text)
               and not re.search(r"\d", l.text)]
-    glued_lines = []
+    camel_lines, long_lines = [], []
     for l in doc.lines:
-        for tok in re.findall(r"[A-Za-zÁÉÍÓÚÑáéíóúñ]{18,}", l.text):
-            if len(re.findall(r"[a-záéíóúñ][A-ZÁÉÍÓÚÑ]", tok)) >= 2:
-                glued_lines.append(l)
+        for tok in l.text.split():
+            if "@" in tok or "/" in tok or re.search(r"www\.|\.(?:com|cl|org|net|io)\b", tok, re.IGNORECASE):
+                continue  # correos y URLs pueden ser largos sin estar pegados
+            letters = re.findall(r"[A-Za-zÁÉÍÓÚÑÜáéíóúñü]+", tok)
+            # Ninguna palabra real del español o del inglés de un CV llega a 25 letras
+            # ('internacionalización' tiene 20); un token así son palabras unidas.
+            if any(len(w) >= 25 for w in letters) or (len(tok) >= 30 and len(letters) >= 3):
+                long_lines.append(l)
                 break
+            if any(len(w) >= 18 and len(re.findall(r"[a-záéíóúñ][A-ZÁÉÍÓÚÑ]", w)) >= 2 for w in letters):
+                camel_lines.append(l)
+                break
+    # Un token de 25+ letras basta (una sola línea pegada esconde una docena de palabras);
+    # las mayúsculas internas ('SolidWorks', 'JavaScript') exigen al menos dos líneas.
+    glued_lines = long_lines + (camel_lines if len(camel_lines) >= 2 else [])
+    glued_lines.sort(key=lambda l: (l.page, l.idx))
     if spaced:
         r.warn(f"{plural(len(spaced), 'línea tiene', 'líneas tienen')} letras separadas por espacios",
                spans=[Span.of(l) for l in spaced[:3]],
                notes=["el ATS lee letras sueltas y no reconoce la palabra"])
-    if len(glued_lines) >= 2:
+    if glued_lines:
+        notes = ["así llega el texto al ATS: las palabras de esas líneas no se encuentran en una búsqueda"]
+        help_ = None
+        if _made_with_tex(doc):
+            help_ = ("En LaTeX: agrega '\\pdfinterwordspaceon' al preámbulo (pdfTeX escribe espacios reales) "
+                     "y evita que los espacios se compriman con "
+                     "'\\spaceskip=0.333em plus 0.3em minus 0.03em' después de \\begin{document}.")
         r.warn(f"{plural(len(glued_lines), 'línea tiene', 'líneas tienen')} palabras pegadas sin espacio",
-               spans=[Span.of(l) for l in glued_lines[:3]])
-    if not spaced and len(glued_lines) < 2:
+               spans=[Span.of(l, shorten(l.text, 90)) for l in glued_lines[:3]], notes=notes, help=help_)
+    if not spaced and not glued_lines:
         return "El espaciado entre letras y palabras se extrae correctamente."
 
 
@@ -1781,6 +1848,7 @@ def check_bullet_consistency(doc: Doc, r: Emitter):
     glyphs = Counter(b.glyph for b in doc.bullets)
     if not glyphs:
         return "No se detectaron viñetas."
+    drawn = sum(1 for b in doc.bullets if b.drawn)
     pua = sum(n for g, n in glyphs.items() if is_pua(g))
     main = [g for g, n in glyphs.items() if n >= 2]
     if len(main) > 2:
@@ -1788,6 +1856,9 @@ def check_bullet_consistency(doc: Doc, r: Emitter):
         r.note(f"se mezclan {len(main)} símbolos de viñeta: {shown}")
     elif pua:
         r.note(f"{plural(pua, 'viñeta usa', 'viñetas usan')} un símbolo de fuente especial (se extrae como '□')")
+    elif drawn:
+        return (f"Viñetas consistentes ({len(doc.bullets)} detectadas; {drawn} dibujadas como figura, "
+                "que el ATS no lee como texto y no afectan el contenido).")
     else:
         return f"Viñetas consistentes ({len(doc.bullets)} detectadas)."
 
@@ -2406,6 +2477,23 @@ def check_pronouns(doc: Doc, r: Emitter):
         return "Sin pronombres al inicio de las viñetas."
 
 
+def _far_apart(doc: Doc, line: Line, word: str) -> bool:
+    """True si las dos apariciones seguidas de `word` en la línea están separadas por
+    un hueco grande: son dos bloques distintos (institución a la izquierda y ciudad
+    alineada a la derecha, como 'Liceo de Rancagua ........ Rancagua, Chile')."""
+    page = next((p for p in doc.pages if p.number == line.page), None)
+    if page is None:
+        return False
+    key = norm(word)
+    row = sorted((w for w in page.words if abs(w["top"] - line.top) <= 2.5
+                  and line.x0 - 1 <= w["x0"] <= line.x1 + 1), key=lambda w: w["x0"])
+    for a, b in zip(row, row[1:]):
+        if norm(a["text"]).strip(".,;:()") == key == norm(b["text"]).strip(".,;:()"):
+            if b["x0"] - a["x1"] > max(line.size, 8) * 2:
+                return True
+    return False
+
+
 @rule("CV407", "palabras-repetidas", "redaccion", "Palabras duplicadas ('de de')", 3,
       """
 Una palabra repetida por error ('de de', 'the the') es un error tipográfico
@@ -2417,7 +2505,7 @@ def check_repeated_words(doc: Doc, r: Emitter):
     hits = []
     for l in doc.lines:
         m = re.search(r"\b([A-Za-zÁÉÍÓÚÑáéíóúñ]{2,})\s+\1\b", l.text, re.IGNORECASE)
-        if m and m.group(1).lower() not in {"no", "si", "ha", "bye"}:
+        if m and m.group(1).lower() not in {"no", "si", "ha", "bye"} and not _far_apart(doc, l, m.group(1)):
             hits.append((m.group(0), l))
     if hits:
         r.warn(f"{plural(len(hits), 'palabra duplicada', 'palabras duplicadas')}",
@@ -2547,6 +2635,39 @@ def check_repeated_verbs(doc: Doc, r: Emitter):
         r.note("verbos iniciales repetidos: " + ", ".join(f"'{w}' ×{n}" for w, n in rep[:4]))
     else:
         return "Verbos iniciales variados."
+
+
+TRUNCATED_FIGURE_RE = re.compile(
+    # Preposiciones que en un CV anteceden a un porcentaje ('del 10 %', 'en un 25 %',
+    # 'by 15%'). Se excluyen los años ('desde junio del 2023') y los conteos ('equipo de 6').
+    r"\b(?:del|en un|en una|de un|un|hasta un|sobre un|cerca de un|by|by over|up to)\s+"
+    r"(?!(?:19|20)\d\d\b)\d+(?:[.,]\d+)?$", re.IGNORECASE)
+
+
+@rule("CV412", "cifras-truncadas", "redaccion", "Viñetas cortadas en una cifra", 3,
+      """
+Una viñeta que termina en 'bajando los costos del 15' o 'creció un 30',
+sin el signo % ni el resto de la frase, quedó cortada. La causa más común es
+LaTeX: '%' inicia un comentario, así que '15% respecto al año anterior'
+sin escapar borra el signo y todo lo que sigue en esa línea del código fuente.
+El reclutador ve una frase incompleta y el ATS pierde la cifra y el contexto.
+""", "Revisa la frase completa en el archivo fuente; en LaTeX escribe '\\%' en vez de '%'.",
+      ("pdftex", "reddit"))
+def check_truncated_figures(doc: Doc, r: Emitter):
+    hits = []
+    for text, line in statement_lines(doc):
+        t = text.rstrip()
+        if TRUNCATED_FIGURE_RE.search(norm(t)):
+            hits.append((t, line))
+    if not hits:
+        return "Ninguna viñeta termina en una cifra sin unidad."
+    notes = []
+    if _made_with_tex(doc):
+        notes.append("el PDF se generó con LaTeX: un '%' sin escapar ('15%' en vez de '15\\%') "
+                     "comenta el resto de la línea del archivo fuente")
+    r.warn(f"{plural(len(hits), 'viñeta termina', 'viñetas terminan')} en una cifra sin unidad: "
+           "parece texto cortado",
+           spans=[Span.of(l, "…" + t[-60:]) for t, l in hits[:4]], notes=notes)
 
 
 @rule("CV411", "mezcla-idiomas", "redaccion", "Idioma consistente", 2,

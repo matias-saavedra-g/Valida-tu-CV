@@ -1,6 +1,6 @@
 ---
 name: valida-tu-cv
-description: Audita un CV o currículum en PDF como un compilador revisa código, con el linter Valida tu CV (60 reglas con código CV100-CV506, severidad error/advertencia/nota, página, línea y ayuda), y luego explica y corrige los hallazgos. Úsalo siempre que alguien quiera revisar, validar, mejorar o "pasar por ATS" su CV, currículum, hoja de vida o resume en PDF, preguntar si su CV es compatible con Workday, Taleo, iCIMS, Buk, Laborum, Computrabajo o LinkedIn, comparar su CV con una oferta de trabajo (palabras clave, requisitos), o entender por qué no lo llaman a entrevistas, aunque no nombre la herramienta. También sirve para ATS resume checks, resume review and keyword match against a job description in English.
+description: Audita un CV o currículum en PDF como un compilador revisa código, con el linter Valida tu CV (61 reglas con código CV100-CV506, severidad error/advertencia/nota, página, línea y ayuda), y luego explica y corrige los hallazgos. Úsalo siempre que alguien quiera revisar, validar, mejorar o "pasar por ATS" su CV, currículum, hoja de vida o resume en PDF, preguntar si su CV es compatible con Workday, Taleo, iCIMS, Buk, Laborum, Computrabajo o LinkedIn, comparar su CV con una oferta de trabajo (palabras clave, requisitos), o entender por qué no lo llaman a entrevistas, aunque no nombre la herramienta. También sirve para ATS resume checks, resume review and keyword match against a job description in English.
 ---
 
 # Valida tu CV

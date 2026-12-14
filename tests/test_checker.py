@@ -30,6 +30,7 @@ def pdfs(tmp_path_factory):
         "image": samples.image_only_cv(d / "Escaneo_CV.pdf"),
         "messy": samples.messy_cv(d / "Juan_Perez_CV.pdf"),
         "right_dates": samples.right_dates_cv(d / "Valentina_Munoz_Analista_CV.pdf"),
+        "latex": samples.latex_like_cv(d / "Tomas_Vidal_Ingeniero_CV.pdf"),
     }
 
 
@@ -156,3 +157,45 @@ def test_raw_output_matches_cli(pdfs, capsys):
     rep = cv.run_checks(pdfs["messy"])
     raw = rep.to_dict()["raw_output"]
     assert raw.startswith("error[") and "resumen:" in raw and "\033[" not in raw
+
+
+@pytest.mark.parametrize("font,bold", [
+    ("HVIOBW+SFBX1095", True), ("SFRM1095", False), ("CMBX10", True), ("CMR10", False),
+    ("ECBX1200", True), ("CMSSBX10", True), ("LMRoman10-Bold", True), ("LMRoman10-Regular", False),
+    ("Helvetica-Bold", True), ("Calibri", False),
+])
+def test_tex_bold_fonts(font, bold):
+    """Las negritas de TeX (CMBX, ECBX, SFBX) no dicen 'Bold' en el nombre."""
+    assert cv._is_bold(font) is bold
+
+
+def test_latex_like_cv(pdfs):
+    rep = cv.run_checks(pdfs["latex"])
+    found = codes(rep, cv.ERROR, cv.WARNING, cv.NOTE)
+    doc = rep.doc
+    # CV306: 'Habilidades e Intereses' (plantilla Harvard) cuenta como sección de habilidades
+    assert "habilidades" in doc.sections_found and "CV306" not in found
+    # CV211: las viñetas dibujadas como figuras se detectan y se unen sus líneas de continuación
+    assert len(doc.bullets) == 4 and all(b.drawn for b in doc.bullets)
+    assert doc.bullets[0].text.endswith("30 equipos críticos.")
+    assert "mantenimiento y sus 12" in doc.bullets[3].text  # 'mante-' + 'nimiento' unidos
+    ok211 = [d for d in rep.diagnostics if d.code == "CV211" and d.severity == cv.PASS]
+    assert ok211 and "4 detectadas" in ok211[0].message
+    # CV115: una sola línea con palabras pegadas basta
+    assert "CV115" in codes(rep, cv.WARNING)
+    # CV412: viñeta cortada en una cifra (el '%' sin escapar de LaTeX)
+    d412 = [d for d in rep.diagnostics if d.code == "CV412"]
+    assert d412 and d412[0].severity == cv.WARNING and len(d412[0].spans) == 1
+    assert any("LaTeX" in n for n in d412[0].notes)
+    # CV407: 'Rancagua ........ Rancagua, Chile' son dos bloques, no una palabra repetida
+    assert "CV407" not in found
+
+
+def test_truncated_figure_regex():
+    rx = cv.TRUNCATED_FIGURE_RE
+    for t in ("bajando el gasto de aceite del 12", "las ventas crecieron en un 30",
+              "con una disponibilidad del 98", "increased retention by 15"):
+        assert rx.search(t), t
+    for t in ("reduje las fallas en un 20%.", "gestione un equipo de 6", "migracion para 40 empleados",
+              "ahorrando 6 horas semanales", "en produccion desde junio del 2023"):
+        assert not rx.search(t), t

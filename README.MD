@@ -141,6 +141,7 @@ El puntaje (0-100) es el promedio de las reglas evaluadas, ponderado por el peso
 | `CV409` | Puntuación y espacios | 1 |
 | `CV410` | Verbos iniciales repetidos | 1 |
 | `CV411` | Idioma consistente | 2 |
+| `CV412` | Viñetas cortadas en una cifra (p. ej. un `%` sin escapar en LaTeX) | 3 |
 
 **Palabras clave**
 

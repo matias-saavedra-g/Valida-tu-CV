@@ -1,6 +1,6 @@
 # Catálogo de reglas de Valida tu CV
 
-Generado desde `ats_checker_chile.py` v2.0.0 con `tools/sync_skill.py`; no lo edites a mano.
+Generado desde `ats_checker_chile.py` v2.1.0 con `tools/sync_skill.py`; no lo edites a mano.
 Severidad por defecto: la regla decide `error`, `advertencia` o `nota` según lo que encuentra.
 Peso: importancia relativa en el puntaje (1 a 5).
 
@@ -9,7 +9,7 @@ Peso: importancia relativa en el puntaje (1 a 5).
 - **Parseo del PDF**: `CV100`, `CV101`, `CV102`, `CV103`, `CV104`, `CV105`, `CV106`, `CV107`, `CV108`, `CV109`, `CV110`, `CV111`, `CV112`, `CV113`, `CV114`, `CV115`
 - **Diseño**: `CV201`, `CV202`, `CV203`, `CV204`, `CV205`, `CV206`, `CV207`, `CV208`, `CV209`, `CV210`, `CV211`
 - **Contenido**: `CV301`, `CV302`, `CV303`, `CV304`, `CV305`, `CV306`, `CV307`, `CV308`, `CV309`, `CV310`, `CV311`, `CV312`, `CV313`, `CV314`, `CV315`, `CV316`
-- **Redacción**: `CV401`, `CV402`, `CV403`, `CV404`, `CV405`, `CV406`, `CV407`, `CV408`, `CV409`, `CV410`, `CV411`
+- **Redacción**: `CV401`, `CV402`, `CV403`, `CV404`, `CV405`, `CV406`, `CV407`, `CV408`, `CV409`, `CV410`, `CV411`, `CV412`
 - **Palabras clave**: `CV501`, `CV502`, `CV503`, `CV504`, `CV505`, `CV506`
 
 ## Parseo del PDF
@@ -168,11 +168,11 @@ Fuentes: Guías de Laborum, Computrabajo y Adecco Chile; Consenso de r/resumes, 
 
 *Peso 3*
 
-El espaciado de letras decorativo ('E X P E R I E N C I A') se extrae como letras sueltas: el ATS no reconoce el título de la sección. El problema inverso, palabras pegadas ('IngenieroMecánicoSantiago'), ocurre cuando el PDF posiciona cada palabra sin espacios reales e impide encontrar palabras clave.
+El espaciado de letras decorativo ('E X P E R I E N C I A') se extrae como letras sueltas: el ATS no reconoce el título de la sección. El problema inverso, palabras pegadas ('IngenieroMecánicoSantiago'), ocurre cuando el PDF posiciona cada palabra sin espacios reales e impide encontrar palabras clave. En LaTeX pasa con texto justificado: pdfTeX no escribe espacios, solo deja un hueco, y si una línea queda muy comprimida el hueco es tan chico que el parser une todas sus palabras ('Coordinéelmantenimientodelaplanta...').
 
 **Cómo corregirlo:** Quita el espaciado de caracteres en los títulos y vuelve a exportar con otra herramienta si las palabras salen pegadas.
 
-Fuentes: OpenResume — algoritmo del parser (github.com/xitanggg/open-resume); Consenso de r/resumes, r/recruitinghell y r/humanresources.
+Fuentes: OpenResume — algoritmo del parser (github.com/xitanggg/open-resume); Consenso de r/resumes, r/recruitinghell y r/humanresources; pdfTeX/LaTeX: ligaduras y paquete cmap/glyphtounicode.
 
 ## Diseño
 
@@ -559,6 +559,16 @@ Un CV que mezcla secciones en español e inglés confunde al clasificador de idi
 **Cómo corregirlo:** Unifica el idioma del CV según la oferta.
 
 Fuentes: Consenso de r/resumes, r/recruitinghell y r/humanresources.
+
+### CV412 · cifras-truncadas — Viñetas cortadas en una cifra
+
+*Peso 3*
+
+Una viñeta que termina en 'bajando los costos del 15' o 'creció un 30', sin el signo % ni el resto de la frase, quedó cortada. La causa más común es LaTeX: '%' inicia un comentario, así que '15% respecto al año anterior' sin escapar borra el signo y todo lo que sigue en esa línea del código fuente. El reclutador ve una frase incompleta y el ATS pierde la cifra y el contexto.
+
+**Cómo corregirlo:** Revisa la frase completa en el archivo fuente; en LaTeX escribe '\%' en vez de '%'.
+
+Fuentes: pdfTeX/LaTeX: ligaduras y paquete cmap/glyphtounicode; Consenso de r/resumes, r/recruitinghell y r/humanresources.
 
 ## Palabras clave
 
