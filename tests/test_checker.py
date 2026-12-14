@@ -1,0 +1,134 @@
+"""Pruebas del linter con CVs sintéticos (pytest tests/)."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+import ats_checker_chile as cv  # noqa: E402
+import samples  # noqa: E402
+
+
+def codes(report, *sevs):
+    return {d.code for d in report.diagnostics if d.severity in sevs}
+
+
+@pytest.fixture(scope="module")
+def pdfs(tmp_path_factory):
+    d = tmp_path_factory.mktemp("cvs")
+    return {
+        "good": samples.good_cv(d / "Camila_Rojas_Ingeniera_Procesos_CV.pdf"),
+        "two_col": samples.two_column_cv(d / "cv final (2).pdf"),
+        "hidden": samples.hidden_text_cv(d / "Camila_Rojas_CV.pdf"),
+        "image": samples.image_only_cv(d / "Escaneo_CV.pdf"),
+        "messy": samples.messy_cv(d / "Juan_Perez_CV.pdf"),
+    }
+
+
+def test_rules_have_unique_codes_and_docs():
+    assert len(cv.RULES) >= 50
+    for code, r in cv.RULES.items():
+        assert code == r.code and code.startswith("CV")
+        assert r.category in cv.CATEGORIES
+        assert r.explain and r.help and r.fn is not None
+        for s in r.sources:
+            assert s in cv.SOURCES
+
+
+def test_good_cv_has_no_errors(pdfs):
+    rep = cv.run_checks(pdfs["good"], samples.JOB_TEXT)
+    hard = codes(rep, cv.ERROR) - {"CV105"}  # reportlab no mapea la viñeta a Unicode
+    assert not hard, hard
+    assert rep.score_value() >= 70
+    assert rep.keywords and "python" in rep.keywords["matched"]
+    assert "CV201" not in codes(rep, cv.WARNING)
+
+
+def test_two_column_layout_detected(pdfs):
+    rep = cv.run_checks(pdfs["two_col"])
+    assert "CV201" in codes(rep, cv.WARNING)
+    assert "CV114" in codes(rep, cv.WARNING)  # 'cv final (2).pdf'
+
+
+def test_hidden_white_text_is_error(pdfs):
+    rep = cv.run_checks(pdfs["hidden"])
+    assert "CV108" in codes(rep, cv.ERROR)
+
+
+def test_image_only_pdf_is_fatal(pdfs):
+    rep = cv.run_checks(pdfs["image"])
+    assert rep.fatal
+    assert {"CV102", "CV103"} <= codes(rep, cv.ERROR)
+    assert rep.score_value() == 0
+    assert not any(cv.RULES[c].category != "parseo" for c in rep.evaluated)
+
+
+def test_messy_cv_findings(pdfs):
+    rep = cv.run_checks(pdfs["messy"])
+    found = codes(rep, cv.ERROR, cv.WARNING, cv.NOTE)
+    for expected in ("CV307", "CV308", "CV313", "CV403", "CV404", "CV407", "CV305", "CV312", "CV314", "CV304"):
+        assert expected in found, expected
+    assert rep.score_value() < 70
+    assert rep.verdict()[0] == "requiere-correcciones"
+
+
+def test_allow_suppresses_rule(pdfs):
+    rep = cv.run_checks(pdfs["messy"], allow=["CV404"])
+    assert "CV404" not in {d.code for d in rep.diagnostics}
+
+
+def test_json_and_sarif_are_serializable(pdfs):
+    rep = cv.run_checks(pdfs["messy"], samples.JOB_TEXT)
+    data = json.loads(json.dumps(rep.to_dict(), ensure_ascii=False))
+    assert {"summary", "diagnostics", "keywords", "plain_text", "checks", "score"} <= data.keys()
+    sarif = rep.to_sarif()
+    assert sarif["version"] == "2.1.0"
+    assert sarif["runs"][0]["results"]
+
+
+def test_cli_exit_codes(pdfs, capsys):
+    assert cv.main([str(pdfs["messy"]), "--no-color"]) == 1
+    assert cv.main(["--explain", "CV201"]) == 0
+    assert cv.main(["--explain", "XX999"]) == 2
+    assert cv.main([str(ROOT / "no-existe.pdf")]) == 2
+    capsys.readouterr()
+
+
+@pytest.mark.parametrize("text,fmt", [
+    ("mar 2021 - presente", "mes abreviado"),
+    ("marzo de 2021", "mes completo"),
+    ("03/2021", "mm/aaaa"),
+    ("2021-03", "aaaa-mm"),
+    ("05/23", "mm/aa"),
+])
+def test_date_formats(text, fmt):
+    assert cv.find_dates(cv.norm(text))[0].fmt == fmt
+
+
+def test_keyword_extraction_finds_phrases():
+    terms = [t for t, _ in cv.extract_keywords(samples.JOB_TEXT)]
+    assert "power bi" in terms and "six sigma" in terms
+
+
+def test_flask_api(pdfs):
+    pytest.importorskip("flask")
+    import app as webapp
+    client = webapp.app.test_client()
+    assert client.get("/api/health").json["status"] == "ok"
+    assert len(client.get("/api/rules").json["rules"]) == len(cv.RULES)
+    with open(pdfs["good"], "rb") as fh:
+        res = client.post("/api/analyze", data={"resume": (fh, "Camila_Rojas_CV.pdf"),
+                                                "job_text": samples.JOB_TEXT},
+                          content_type="multipart/form-data")
+    assert res.status_code == 200
+    assert res.json["file"]["name"] == "Camila_Rojas_CV.pdf"
+    res = client.post("/api/analyze", data={"resume": (open(__file__, "rb"), "x.txt")},
+                      content_type="multipart/form-data")
+    assert res.status_code == 400

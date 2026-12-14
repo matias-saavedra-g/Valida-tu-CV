@@ -3,197 +3,277 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Valida tu CV — Analizador de ATS para Chile</title>
-    <meta name="description" content="Analiza la compatibilidad de tu Currículum Vitae en PDF con los sistemas ATS chilenos (Buk, Workday, SAP SuccessFactors) y optimiza tu postulación.">
-    <!-- Google Fonts: Outfit & Inter -->
+    <title>Valida tu CV | Industrias MT</title>
+    <meta name="description" content="Linter de CVs en PDF: {{ rule_count }} reglas que revisan tu currículum como un compilador revisa código, antes de que lo lea un ATS. Una herramienta de Industrias MT.">
+    <meta name="author" content="{{ author }}">
+    <meta name="theme-color" content="#0b1a33">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230b1a33'/%3E%3Csvg x='8' y='17' width='48' height='30' viewBox='14 125 582 365'%3E%3Cpath fill='%23ecedea' d='M14 125h130l48 169 44-169h131v325h-92V221l-60 229h-64L89 221v229H14zM367 164h229v78h-68v248h-94V242h-67z'/%3E%3C/svg%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <!-- Custom Style -->
-    <link rel="stylesheet" href="/static/css/style.css">
-    <!-- FontAwesome for Premium Icons -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v={{ version }}">
 </head>
 <body>
-    <!-- Background Elements -->
-    <div class="bg-glow bg-glow-1"></div>
-    <div class="bg-glow bg-glow-2"></div>
+    <!-- Símbolos reutilizables -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="mt-mark" viewBox="14 125 582 365"><path fill="currentColor" d="M14 125h130l48 169 44-169h131v325h-92V221l-60 229h-64L89 221v229H14zM367 164h229v78h-68v248h-94V242h-67z"/></symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></symbol>
+        <symbol id="i-file" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 13h6M9 17h4"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></symbol>
+        <symbol id="i-error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M9 9l6 6m0-6-6 6"/></symbol>
+        <symbol id="i-warn" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M12 3 2 20h20z"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 10v4m0 3v.01"/></symbol>
+        <symbol id="i-note" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 11v5m0-8v.01"/></symbol>
+        <symbol id="i-pass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m8 12 3 3 5-6"/></symbol>
+        <symbol id="i-skip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8 12h8"/></symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="m6 9 6 6 6-6"/></symbol>
+        <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M5 15V5a2 2 0 0 1 2-2h10"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/></symbol>
+        <symbol id="i-whatsapp" viewBox="0 0 24 24"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></symbol>
+        <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.9 1.2 1.9 1.2 1.1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.8-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.7 1.7.3 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5z"/></symbol>
+        <symbol id="i-external" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    </svg>
 
-    <div class="app-container">
-        <!-- Header -->
-        <header class="app-header">
-            <div class="logo-area">
-                <span class="logo-symbol">MT</span>
-                <div class="logo-text">
-                    <span class="brand-name">Valida tu CV</span>
-                    <span class="brand-tagline">ATS Compatibility Engine</span>
+    <a class="skip-link" href="#main">Saltar al contenido</a>
+
+    <!-- Encabezado (mismo lenguaje visual de industriasmt.cl) -->
+    <header class="site-header">
+        <nav class="container nav" aria-label="Navegación principal">
+            <a href="{{ author_url }}" class="brand" target="_blank" rel="noopener" aria-label="Industrias MT — ir a industriasmt.cl">
+                <span class="sr-only">Industrias MT</span>
+                <span class="brand-word" aria-hidden="true">Industrias</span>
+                <svg class="brand-mark" aria-hidden="true"><use href="#mt-mark"/></svg>
+            </a>
+            <span class="nav-divider" aria-hidden="true"></span>
+            <a href="#" class="product-name">Valida tu CV <span class="version">v{{ version }}</span></a>
+            <ul class="nav-links" role="list">
+                <li><a href="#analizar">Analizar</a></li>
+                <li><a href="#como-funciona">Cómo funciona</a></li>
+                <li><a href="#reglas">Reglas</a></li>
+            </ul>
+            <a class="btn btn-whatsapp btn-sm" href="https://wa.me/56974215881?text=Hola%20MT%2C%20vengo%20desde%20Valida%20tu%20CV." target="_blank" rel="noopener noreferrer" aria-label="Contactar a Industrias MT por WhatsApp">
+                <svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg><span>WhatsApp</span>
+            </a>
+        </nav>
+    </header>
+
+    <main id="main">
+        <!-- Hero + formulario -->
+        <section class="hero" id="analizar" aria-labelledby="hero-heading">
+            <div class="hero-glow" aria-hidden="true"></div>
+            <div class="container hero-grid">
+                <div class="hero-copy">
+                    <span class="eyebrow">Linter de CVs · {{ rule_count }} reglas</span>
+                    <h1 id="hero-heading">Revisa tu CV como un compilador revisa código</h1>
+                    <p class="lead">Antes de que un ATS lo lea, <strong>Valida tu CV</strong> analiza la capa de texto, el diseño, el contenido, la redacción y las palabras clave de tu PDF, y te entrega errores, advertencias y notas con su línea y cómo corregirlos.</p>
+                    <ul class="hero-points" role="list">
+                        <li><svg class="icon" aria-hidden="true"><use href="#i-pass"/></svg> Parseo real del PDF: texto, fuentes, ligaduras, texto oculto</li>
+                        <li><svg class="icon" aria-hidden="true"><use href="#i-pass"/></svg> Diseño: columnas, tablas, márgenes, gráficos</li>
+                        <li><svg class="icon" aria-hidden="true"><use href="#i-pass"/></svg> Contenido y redacción: fechas, logros, clichés de IA, ortografía</li>
+                        <li><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg> Se ejecuta en tu equipo: tu CV no se sube a ningún servidor externo</li>
+                    </ul>
                 </div>
-            </div>
-            <div class="header-badge">
-                <span class="badge-dot"></span> Optimizado para Chile 2026
-            </div>
-        </header>
 
-        <!-- Main Content Grid -->
-        <main class="app-grid">
-            <!-- Left Panel: Upload and Config -->
-            <section class="panel-left card">
-                <div class="panel-header">
-                    <h2><i class="fa-solid fa-file-invoice"></i> Analizar Documento</h2>
-                    <p>Sube tu CV en formato PDF y, opcionalmente, agrega la descripción de cargo para verificar palabras clave.</p>
-                </div>
-
-                <form id="analyze-form" class="analyze-form">
-                    <!-- Dropzone -->
+                <form id="analyze-form" class="card upload-card" novalidate>
+                    <h2 class="card-title">Analizar documento</h2>
                     <div class="form-group">
-                        <label class="form-label">Tu Currículum (PDF)</label>
+                        <label class="form-label" for="resume-input">Tu CV en PDF</label>
                         <div id="dropzone" class="dropzone">
-                            <input type="file" id="resume-input" name="resume" accept=".pdf" required>
+                            <input type="file" id="resume-input" name="resume" accept=".pdf,application/pdf" required>
                             <div class="dropzone-prompt">
-                                <i class="fa-solid fa-cloud-arrow-up dropzone-icon"></i>
-                                <span class="dropzone-text">Arrastra tu archivo PDF aquí o <span class="highlight">explora</span></span>
-                                <span class="dropzone-limit">Máximo 16 MB. Solo archivos .pdf</span>
+                                <svg class="dropzone-icon" aria-hidden="true"><use href="#i-upload"/></svg>
+                                <span class="dropzone-text">Arrastra tu PDF aquí o <span class="link">elige un archivo</span></span>
+                                <span class="hint">Máximo {{ max_mb }} MB · solo .pdf</span>
                             </div>
                             <div id="file-info" class="file-info hidden">
-                                <i class="fa-solid fa-file-pdf file-icon"></i>
-                                <span id="file-name" class="file-name">cv_nombre_apellido.pdf</span>
-                                <button type="button" id="remove-file-btn" class="remove-btn"><i class="fa-solid fa-xmark"></i></button>
+                                <svg class="file-icon" aria-hidden="true"><use href="#i-file"/></svg>
+                                <span id="file-name" class="file-name"></span>
+                                <button type="button" id="remove-file-btn" class="icon-btn" aria-label="Quitar archivo"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
                             </div>
                         </div>
                     </div>
-
-                    <!-- Job Description Textarea -->
                     <div class="form-group">
-                        <label for="job-text" class="form-label">Descripción de Cargo (Opcional)</label>
-                        <div class="textarea-wrapper">
-                            <textarea id="job-text" name="job_text" placeholder="Pega los requisitos, tecnologías y responsabilidades de la oferta laboral para evaluar el matching de palabras clave..."></textarea>
-                            <div class="textarea-char-count"><span id="char-count">0</span> caracteres</div>
-                        </div>
+                        <label for="job-text" class="form-label">Descripción del cargo <span class="optional">(opcional)</span></label>
+                        <textarea id="job-text" name="job_text" rows="6" placeholder="Pega el título y los requisitos de la oferta para activar las reglas de palabras clave (CV5xx)…"></textarea>
+                        <div class="hint align-right"><span id="char-count">0</span> caracteres</div>
                     </div>
-
-                    <!-- Submit Button -->
-                    <button type="submit" id="submit-btn" class="btn btn-primary">
-                        <span class="btn-text">Iniciar Diagnóstico</span>
-                        <i class="fa-solid fa-wand-magic-sparkles"></i>
-                        <span class="loader hidden"></span>
+                    <button type="submit" id="submit-btn" class="btn btn-primary btn-block">
+                        <span class="btn-text">Iniciar diagnóstico</span>
+                        <span class="spinner hidden" aria-hidden="true"></span>
                     </button>
+                    <p id="form-error" class="form-error hidden" role="alert"></p>
                 </form>
-            </section>
+            </div>
+        </section>
 
-            <!-- Right Panel: Results Dashboard -->
-            <section class="panel-right">
-                <!-- Welcome/Empty State -->
-                <div id="empty-state" class="card empty-state">
-                    <div class="empty-state-content">
-                        <div class="empty-icon-wrapper">
-                            <i class="fa-solid fa-shield-halved"></i>
-                        </div>
-                        <h3>Listo para escanear</h3>
-                        <p>Los portales de empleo en Chile como <strong>Buk</strong>, <strong>Laborum</strong> y <strong>Computrabajo</strong> procesan tu currículum automáticamente usando algoritmos de clasificación.</p>
-                        <p>Sube tu archivo a la izquierda para diagnosticar la legibilidad de tu CV.</p>
-                    </div>
-                </div>
-
-                <!-- Loader State -->
+        <!-- Resultados -->
+        <section class="results-section" aria-live="polite">
+            <div class="container">
                 <div id="loading-state" class="card loading-state hidden">
-                    <div class="spinner-container">
-                        <div class="premium-spinner"></div>
-                        <div class="spinner-pulse"></div>
-                    </div>
-                    <h3>Analizando tu Currículum...</h3>
-                    <p id="loading-text">Extrayendo texto del PDF y buscando metadatos...</p>
+                    <span class="spinner spinner-lg" aria-hidden="true"></span>
+                    <h3>Analizando tu CV…</h3>
+                    <p id="loading-text" class="muted">Extrayendo la capa de texto del PDF…</p>
                 </div>
 
-                <!-- Results State -->
-                <div id="results-state" class="results-state hidden">
-                    <!-- Score & Overview Card -->
-                    <div class="card score-card">
-                        <div class="score-grid">
-                            <!-- Circular Progress -->
-                            <div class="score-circle-container">
-                                <svg class="score-circle-svg" viewBox="0 0 120 120">
-                                    <circle class="circle-bg" cx="60" cy="60" r="54"></circle>
-                                    <circle id="score-circle-progress" class="circle-progress" cx="60" cy="60" r="54" style="stroke-dashoffset: 339.29;"></circle>
+                <div id="results-state" class="hidden">
+                    <!-- Resumen -->
+                    <div class="summary-grid">
+                        <div class="card score-card">
+                            <div class="score-ring" role="img" id="score-ring" aria-label="Puntaje">
+                                <svg viewBox="0 0 120 120" aria-hidden="true">
+                                    <circle class="ring-bg" cx="60" cy="60" r="52"></circle>
+                                    <circle id="ring-progress" class="ring-progress" cx="60" cy="60" r="52"></circle>
                                 </svg>
-                                <div class="score-value-container">
-                                    <span id="score-percentage" class="score-number">0%</span>
-                                    <span class="score-label">Compatibilidad</span>
-                                </div>
+                                <div class="score-value"><span id="score-number">0</span><small>/100</small></div>
                             </div>
-
-                            <!-- Verdict details -->
-                            <div class="verdict-details">
-                                <div class="verdict-header">
-                                    <span class="verdict-title">DIAGNÓSTICO GENERAL</span>
-                                    <h3 id="verdict-text">Compatibilidad Parcial</h3>
+                            <div class="verdict">
+                                <span class="eyebrow eyebrow-dark">Diagnóstico · <span id="result-filename"></span></span>
+                                <h2 id="verdict-title"></h2>
+                                <p id="verdict-text" class="muted"></p>
+                                <div class="pills">
+                                    <span class="pill pill-error"><svg class="icon" aria-hidden="true"><use href="#i-error"/></svg><b id="count-error">0</b> <span id="label-error">errores</span></span>
+                                    <span class="pill pill-warning"><svg class="icon" aria-hidden="true"><use href="#i-warn"/></svg><b id="count-warning">0</b> <span id="label-warning">advertencias</span></span>
+                                    <span class="pill pill-note"><svg class="icon" aria-hidden="true"><use href="#i-note"/></svg><b id="count-note">0</b> <span id="label-note">notas</span></span>
+                                    <span class="pill pill-pass"><svg class="icon" aria-hidden="true"><use href="#i-pass"/></svg><b id="count-pass">0</b> <span id="label-pass">aprobadas</span></span>
                                 </div>
-                                <p id="verdict-desc" class="verdict-desc">El currículum tiene una compatibilidad media. Se identificaron advertencias que podrían afectar la lectura por sistemas ATS chilenos.</p>
-                                
-                                <div class="checks-summary">
-                                    <div class="summary-pill pass">
-                                        <i class="fa-solid fa-circle-check"></i> <span id="summary-pass-count">0</span> Aprobados
-                                    </div>
-                                    <div class="summary-pill warn">
-                                        <i class="fa-solid fa-circle-exclamation"></i> <span id="summary-warn-count">0</span> Advertencias
-                                    </div>
-                                    <div class="summary-pill fail">
-                                        <i class="fa-solid fa-circle-xmark"></i> <span id="summary-fail-count">0</span> Críticos
-                                    </div>
+                                <div class="actions">
+                                    <button type="button" id="download-json" class="btn btn-outline btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Descargar reporte JSON</button>
+                                    <a href="#analizar" class="btn btn-ghost btn-sm">Analizar otro CV</a>
                                 </div>
                             </div>
                         </div>
+
+                        <div class="card">
+                            <h3 class="card-title">Por categoría</h3>
+                            <div id="category-bars" class="bars"></div>
+                            <h3 class="card-title spaced">Estimación por plataforma <span class="badge-muted">orientativa</span></h3>
+                            <div id="platform-list" class="platforms"></div>
+                            <p class="hint">Ponderaciones aproximadas basadas en perfiles públicos y reportes de reclutadores; no reproducen el algoritmo real de cada ATS.</p>
+                        </div>
                     </div>
 
-                    <!-- Filter Control Tabs -->
-                    <div class="filter-tabs">
-                        <button class="filter-tab active" data-filter="all">Todos (<span id="count-all">0</span>)</button>
-                        <button class="filter-tab" data-filter="FAIL"><i class="fa-solid fa-circle-xmark"></i> Críticos (<span id="count-fail">0</span>)</button>
-                        <button class="filter-tab" data-filter="WARN"><i class="fa-solid fa-circle-exclamation"></i> Advertencias (<span id="count-warn">0</span>)</button>
-                        <button class="filter-tab" data-filter="PASS"><i class="fa-solid fa-circle-check"></i> Aprobados (<span id="count-pass">0</span>)</button>
+                    <!-- Diagnósticos -->
+                    <div class="card">
+                        <div class="list-header">
+                            <h3 class="card-title">Diagnósticos</h3>
+                            <div class="filter-tabs" role="tablist" aria-label="Filtrar por severidad">
+                                <button class="filter-tab active" data-filter="issues" role="tab" aria-selected="true">Problemas <span id="tab-issues">0</span></button>
+                                <button class="filter-tab" data-filter="error" role="tab" aria-selected="false">Errores <span id="tab-error">0</span></button>
+                                <button class="filter-tab" data-filter="warning" role="tab" aria-selected="false">Advertencias <span id="tab-warning">0</span></button>
+                                <button class="filter-tab" data-filter="note" role="tab" aria-selected="false">Notas <span id="tab-note">0</span></button>
+                                <button class="filter-tab" data-filter="pass" role="tab" aria-selected="false">Aprobadas <span id="tab-pass">0</span></button>
+                                <button class="filter-tab" data-filter="all" role="tab" aria-selected="false">Todas <span id="tab-all">0</span></button>
+                            </div>
+                        </div>
+                        <div id="diagnostics" class="diagnostics"></div>
                     </div>
 
-                    <!-- Checks List -->
-                    <div id="checks-list" class="checks-list">
-                        <!-- Cards injected dynamically via JS -->
-                    </div>
-
-                    <!-- Keyword Match Details Card -->
-                    <div id="keyword-card" class="card keyword-card hidden">
-                        <div class="card-header-with-icon">
-                            <i class="fa-solid fa-magnifying-glass-chart"></i>
+                    <!-- Palabras clave -->
+                    <div id="keyword-card" class="card hidden">
+                        <h3 class="card-title">Palabras clave de la oferta <span id="kw-ratio" class="badge-muted"></span></h3>
+                        <div class="kw-grid">
                             <div>
-                                <h3>Análisis de Palabras Clave</h3>
-                                <p>Términos más repetidos en la oferta que coinciden o faltan en tu CV.</p>
+                                <span class="kw-label kw-label-ok">Presentes en tu CV</span>
+                                <div id="kw-matched" class="chips"></div>
+                            </div>
+                            <div>
+                                <span class="kw-label kw-label-miss">Faltantes (agrégalas solo si son ciertas)</span>
+                                <div id="kw-missing" class="chips"></div>
                             </div>
                         </div>
-                        
-                        <div class="keyword-results">
-                            <div class="kw-section">
-                                <span class="kw-title"><i class="fa-solid fa-square-check text-success"></i> Coincidentes</span>
-                                <div id="kw-matched-container" class="kw-tags">
-                                    <!-- Dynamic tags -->
+                    </div>
+
+                    <!-- Texto plano + estadísticas -->
+                    <div class="text-grid">
+                        <div class="card terminal-card">
+                            <div class="terminal-head">
+                                <div>
+                                    <h3 class="card-title light">Así ve tu CV un ATS</h3>
+                                    <p class="hint light">Prueba de texto plano: el texto tal como se extrae del PDF, en orden.</p>
                                 </div>
+                                <button type="button" id="copy-text" class="btn btn-outline-light btn-sm"><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg>Copiar</button>
                             </div>
-                            <div class="kw-section">
-                                <span class="kw-title"><i class="fa-solid fa-square-minus text-warning"></i> Faltantes recomendadas</span>
-                                <div id="kw-missing-container" class="kw-tags">
-                                    <!-- Dynamic tags -->
-                                </div>
-                            </div>
+                            <pre id="plain-text" class="terminal" tabindex="0"></pre>
+                        </div>
+                        <div class="card">
+                            <h3 class="card-title">Datos del documento</h3>
+                            <dl id="stats" class="stats"></dl>
                         </div>
                     </div>
                 </div>
-            </section>
-        </main>
+            </div>
+        </section>
 
-        <!-- Footer -->
-        <footer class="app-footer">
-            <p>&copy; 2026 MT Servicios de Tecnología e Ingeniería. Desarrollado con rigurosidad y precisión técnica.</p>
-            <p class="disclaimer">Aviso: Este diagnóstico utiliza heurísticas avanzadas basadas en guías del mercado chileno, pero no garantiza el comportamiento idéntico del software propietario de los reclutadores.</p>
-        </footer>
-    </div>
+        <!-- Cómo funciona -->
+        <section class="section" id="como-funciona" aria-labelledby="how-heading">
+            <div class="container">
+                <span class="eyebrow eyebrow-dark">Cómo funciona</span>
+                <h2 id="how-heading" class="section-title">Un embudo de dos etapas, revisado de punta a punta</h2>
+                <p class="section-lead">La mayoría de los CVs no son rechazados por un algoritmo: simplemente no se leen bien y nunca aparecen en las búsquedas del reclutador. Luego, una persona decide en 6 a 10 segundos. Valida tu CV revisa ambas etapas.</p>
+                <div class="steps">
+                    <article class="card step">
+                        <span class="step-num">1</span>
+                        <h3>Parseo y ranking (ATS)</h3>
+                        <p>Capa de texto, codificación Unicode, fuentes, ligaduras, columnas, tablas, encabezados, secciones estándar y fechas: todo lo que decide si tus datos llegan a los campos correctos.</p>
+                    </article>
+                    <article class="card step">
+                        <span class="step-num">2</span>
+                        <h3>Escaneo humano (6-10 s)</h3>
+                        <p>Nombre y contacto arriba, cargo y fechas claros, logros cuantificados, verbos de acción, sin clichés de IA ni errores de ortografía.</p>
+                    </article>
+                    <article class="card step">
+                        <span class="step-num">3</span>
+                        <h3>Coincidencia con la oferta</h3>
+                        <p>Si pegas la oferta, compara el vocabulario exacto, verifica que las habilidades tengan evidencia en tu experiencia y detecta requisitos excluyentes.</p>
+                    </article>
+                </div>
+                <div class="severity-legend card">
+                    <div><span class="sev sev-tag-error">error</span> Puede dejar tu CV ilegible, invisible o descartado. Corrígelo antes de postular.</div>
+                    <div><span class="sev sev-tag-warning">advertencia</span> Reduce tu posición en el ranking o empeora el escaneo humano.</div>
+                    <div><span class="sev sev-tag-note">nota</span> Recomendación de buenas prácticas; impacto menor.</div>
+                </div>
+            </div>
+        </section>
 
-    <!-- Custom Script -->
-    <script src="/static/js/main.js"></script>
+        <!-- Catálogo de reglas -->
+        <section class="section section-alt" id="reglas" aria-labelledby="rules-heading">
+            <div class="container">
+                <span class="eyebrow eyebrow-dark">Reglas</span>
+                <h2 id="rules-heading" class="section-title">{{ rule_count }} reglas, cada una con su explicación</h2>
+                <p class="section-lead">Igual que <code>rustc --explain</code>: cada código tiene el porqué, cómo corregirlo y sus fuentes. También disponible en consola con <code>python ats_checker_chile.py --explain CV201</code>.</p>
+                <div id="rules-catalog" class="rules-catalog"><p class="muted">Cargando reglas…</p></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Pie de página -->
+    <footer class="site-footer" role="contentinfo">
+        <div class="container footer-grid">
+            <div>
+                <a href="{{ author_url }}" class="brand" target="_blank" rel="noopener" aria-label="Industrias MT — ir a industriasmt.cl">
+                    <span class="sr-only">Industrias MT</span>
+                    <span class="brand-word" aria-hidden="true">Industrias</span>
+                    <svg class="brand-mark" aria-hidden="true"><use href="#mt-mark"/></svg>
+                </a>
+                <p class="footer-muted">Maipú, Santiago · desde 2015</p>
+            </div>
+            <div>
+                <h2 class="footer-title">Créditos</h2>
+                <p>Desarrollado por <a href="{{ author_url }}" target="_blank" rel="noopener"><strong>{{ author }}</strong></a>, fundador de Industrias MT.</p>
+                <p><a href="{{ author_url }}" target="_blank" rel="noopener" class="footer-link">industriasmt.cl <svg class="icon icon-xs" aria-hidden="true"><use href="#i-external"/></svg></a></p>
+            </div>
+            <div>
+                <h2 class="footer-title">Proyecto</h2>
+                <p><a href="https://github.com/matias-saavedra-g/Valida-tu-CV" target="_blank" rel="noopener" class="footer-link"><svg class="icon" aria-hidden="true"><use href="#i-github"/></svg> Código fuente (MIT)</a></p>
+                <p class="footer-muted">Tu CV se procesa en tu equipo y el archivo temporal se borra al terminar.</p>
+            </div>
+        </div>
+        <div class="container footer-bottom">
+            <p>© 2026 Industrias MT · Valida tu CV v{{ version }}</p>
+            <p class="footer-muted">Diagnóstico orientativo basado en heurísticas abiertas; no reproduce el algoritmo propietario de ningún ATS ni reemplaza la revisión humana.</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}?v={{ version }}"></script>
 </body>
 </html>

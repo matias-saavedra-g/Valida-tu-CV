@@ -1,2 +1,6 @@
-pdfplumber
-flask
+# Valida tu CV — dependencias de ejecución
+flask>=3.0
+pdfplumber>=0.11
+pypdf>=4.0
+# Opcional: habilita la regla CV408 (ortografía)
+pyspellchecker>=0.8
